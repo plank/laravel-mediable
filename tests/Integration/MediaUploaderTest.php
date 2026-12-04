@@ -912,6 +912,34 @@ class MediaUploaderTest extends TestCase
             ->upload();
     }
 
+    public function test_it_validates_remaining_hashes_after_a_disabled_one(): void
+    {
+        $this->expectException(InvalidHashException::class);
+
+        Facade::fromSource(TestCase::sampleFilePath())
+            ->toDestination('tmp', 'foo')
+            ->useFilename('bar')
+            ->validateHash(null, 'md5')
+            ->validateHash('abcdefabcdef', 'sha1')
+            ->upload();
+    }
+
+    public function test_it_passes_remaining_hashes_after_a_disabled_one(): void
+    {
+        $this->useDatabase();
+        $this->useFilesystem('tmp');
+
+        $media = Facade::fromSource(TestCase::sampleFilePath())
+            ->toDestination('tmp', 'foo')
+            ->useFilename('bar')
+            ->validateHash(null, 'md5')
+            ->validateHash('5e96e1fa58067853219c4cb6d3c1ce01cc5cc8ce', 'sha1')
+            ->upload();
+
+        $this->assertInstanceOf(Media::class, $media);
+        $this->assertTrue($media->fileExists());
+    }
+
     public function test_it_sanitizes_files(): void
     {
         $this->useDatabase();

@@ -943,7 +943,7 @@ class MediaUploader
     {
         foreach ($this->config->expectedHashes as $algo => $expectedHash) {
             if ($expectedHash === null) {
-                return;
+                continue;
             }
 
             $actualHash = $this->source->hash($algo);
