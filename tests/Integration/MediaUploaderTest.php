@@ -981,7 +981,7 @@ class MediaUploaderTest extends TestCase
 
     public function test_it_forbids_extensions_trimmed(): void
     {
-        $source = $this->createMock(SourceAdapterInterface::class);
+        $source = $this->createStub(SourceAdapterInterface::class);
         $source->method('extension')->willReturn(' png ');
 
         $uploader = $this->getUploader();

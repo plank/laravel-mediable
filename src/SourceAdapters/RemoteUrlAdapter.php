@@ -159,6 +159,14 @@ class RemoteUrlAdapter extends StreamAdapter
     {
         $host = $uri->getHost();
 
+        // dns_get_record() won't resolve hostnames from /etc/host.
+        // Block common ones manually so they don't hit the
+        if (in_array(strtolower($host), ['localhost', 'localhost.localdomain'], true)) {
+            throw ConfigurationException::invalidSource(
+                'Private IP ranges are not permitted for remote URLs.'
+            );
+        }
+
         if (filter_var(trim($host, '[]'), FILTER_VALIDATE_IP) !== false) {
             // URI host is already in IP format
             $this->validateIp($host);
@@ -170,16 +178,34 @@ class RemoteUrlAdapter extends StreamAdapter
         $dns = dns_get_record($host, DNS_A | DNS_AAAA);
         $ip = null;
         foreach ($dns as $record) {
-            if (isset($record['ip'])) {
+            $type = $record['type'] ?? null;
+            if ($type === 'A' && isset($record['ip'])) {
                 $this->validateIp($record['ip']);
-                $ip ??= strtoupper($record['type']) === 'A' ? $record['ip'] : "[{$record['ip']}]";
+                $ip ??= $record['ip'];
+                continue;
+            }
+            if ($type === 'AAAA' && isset($record['ipv6'])) {
+                $this->validateIp($record['ipv6']);
+                $ip ??= "[{$record['ip']}]";
             }
         }
         if (!$ip) {
             throw ConfigurationException::invalidSource('Failed to resolve DNS for remote URL.');
         }
 
-        return [$uri->withHost($ip), $host];
+        $port = $uri->getPort();
+        $scheme = $uri->getScheme();
+        // non-standard ports must be appended to the host header
+        if ($port
+            && !($scheme === 'https' && $port === 443)
+            && !($scheme === 'http' && $port === 80)
+        ) {
+            $host = "$host:$port";
+        }
+
+        $ipUri = $uri->withHost($ip)->withPort(null);
+
+        return [$ipUri, $host];
     }
 
     private function validateIp(string $ip): void
