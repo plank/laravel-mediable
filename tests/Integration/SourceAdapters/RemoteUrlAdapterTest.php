@@ -112,7 +112,7 @@ class RemoteUrlAdapterTest extends TestCase
         );
         config()->set('mediable.max_remote_url_redirects', 1);
         config()->set('mediable.allowed_remote_hosts', ['httpbin.org']);
-        new RemoteUrlAdapter('https://httpbin.org/redirect-to?url=https://example.com/foo');
+        new RemoteUrlAdapter('https://httpbin.org/redirect-to?url=' . urlencode('https://example.com/foo'));
     }
 
     public function test_it_limits_remote_timeout()
