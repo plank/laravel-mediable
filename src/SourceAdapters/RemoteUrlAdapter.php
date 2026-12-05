@@ -222,7 +222,8 @@ class RemoteUrlAdapter extends StreamAdapter
         }
     }
 
-    private function openRemoteStream(Uri $uri, ?string $host, array $options) {
+    private function openRemoteStream(Uri $uri, ?string $host, array $options)
+    {
         $timeout = config('mediable.remote_url_timeout');
         if ($timeout !== null) {
             $options['http']['timeout'] = (float) $timeout;
@@ -233,7 +234,7 @@ class RemoteUrlAdapter extends StreamAdapter
             $options['http']['header'] = "Host: $host\r\n";
 
             // validate HTTPS against the hostname, not the raw IP
-            if ($uri->getScheme() === 'https'){
+            if ($uri->getScheme() === 'https') {
                 $options['ssl'] = [
                     'peer_name' => $host,
                     'SNI_enabled' => true,
