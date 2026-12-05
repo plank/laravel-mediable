@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.2.2
+
+* If `mediable.allowed_remote_hosts` is not specified, all DNS `A` and `AAAA` records for the provided hostname will be retrieved and validated for private or restricted IP ranges. If any do not pass the validation, the file will not be retrieved. If successful, the connection will be resolved against the first retrieved IP explicitly, rather than resolving the DNS again.
+* The `mediable.remote_url_timeout` setting will now be respected for all remote URL sources. Previously, this was ignored when `mediable.validate_remote_url_redirects` was disabled.
+* Fixed an issue where `MediaUploader::validateHash()` would shortcut validation after the first `null` value when multiple file hashes for different algorithms provided. Will now skip validating the `null` hashes, but continue validating the others. (Thank you @eastagile-tracker)
+
 ## 7.2.1
 
 * Trim MIME types and extensions before validation to avoid issues where whitespace could in result in misidentification against allow list or forbidden lists.

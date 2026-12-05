@@ -7,6 +7,7 @@ use GuzzleHttp\Psr7\Utils;
 use Plank\Mediable\Exceptions\MediaUpload\ConfigurationException;
 use Plank\Mediable\Helpers\Stream;
 use Psr\Http\Message\StreamInterface;
+use Uri\Rfc3986\Uri;
 
 /**
  * URL Adapter.
@@ -15,7 +16,6 @@ use Psr\Http\Message\StreamInterface;
  */
 class RemoteUrlAdapter extends StreamAdapter
 {
-    private Stream $streamHelper;
     protected string $url;
 
     public function __construct(string $source)
@@ -36,18 +36,24 @@ class RemoteUrlAdapter extends StreamAdapter
 
     private function connect(string $url, int $maxRedirects): StreamInterface
     {
+        $uri = new Uri($url);
         if (config('mediable.validate_remote_url_redirects', true)) {
-            return $this->walkRedirects($url, $maxRedirects);
+            return $this->walkRedirects($uri, $maxRedirects);
         }
 
-        // validate initial URL then blindly follow redirects
-        $this->validateUrl($url);
-        return Utils::streamFor(Utils::tryFopen($url, 'rb'));
+        // validate initial URL then blindly follow redirects (not recommended)
+        [$resolved, $host] = $this->validateUrl($uri);
+        $options = [
+            'http' => [
+                'method' => 'GET'
+            ]
+        ];
+        return Utils::streamFor($this->openRemoteStream($resolved, $host, $options));
     }
 
-    private function walkRedirects(string $url, int $maxRedirects): StreamInterface
+    private function walkRedirects(Uri $uri, int $maxRedirects): StreamInterface
     {
-        $this->validateUrl($url);
+        [$resolved, $host] = $this->validateUrl($uri);
 
         $options = [
             'http' => [
@@ -56,18 +62,7 @@ class RemoteUrlAdapter extends StreamAdapter
                 'ignore_errors' => true,  // Keep the stream open on 3xx/4xx/5xx responses
             ],
         ];
-        $timeout = config('mediable.remote_url_timeout');
-        if ($timeout !== null) {
-            $options['http']['timeout'] = (float) $timeout;
-        }
-        $context = stream_context_create($options);
-        $handle = Stream::tryFopen($url, 'rb', false, $context);
-
-        if (!$handle) {
-            throw ConfigurationException::invalidSource(
-                "Failed to connect to URL: failed to connect to remote resource."
-            );
-        }
+        $handle = $this->openRemoteStream($resolved, $host, $options);
         // Inspect response headers (including the 'Location' header if redirected)
         $headers = stream_get_meta_data($handle)['wrapper_data'] ?? [];
 
@@ -105,25 +100,23 @@ class RemoteUrlAdapter extends StreamAdapter
                 );
             }
             // Resolve relative paths if the redirect header isn't an absolute URL
-            if (!str_contains($redirectUrl, '://')) {
-                $parts = parse_url($url);
-                $redirectUrl = $parts['scheme'] . '://' . $parts['host'] . '/' . ltrim(
-                    $redirectUrl,
-                    '/'
-                );
-            }
-            return $this->walkRedirects($redirectUrl, $maxRedirects - 1);
+            $redirectUri = $uri->resolve($redirectUrl);
+            return $this->walkRedirects($redirectUri, $maxRedirects - 1);
         }
 
         return Utils::streamFor($handle);
     }
 
-    private function validateUrl(string $url): void
+    /**
+     * @param string $url
+     * @return array{Uri, ?string} [resolved URI, extracted hostname]
+     * @throws ConfigurationException
+     */
+    private function validateUrl(Uri $uri): array
     {
         $allowedSchemes = (array) config('mediable.allowed_remote_schemes', ['https']);
-        $parsed = parse_url($url);
-        $scheme = $parsed['scheme'] ?? '';
-        $host = $parsed['host'] ?? '';
+        $scheme = $uri->getScheme();
+        $host = $uri->getHost();
         if (empty($host) || empty($scheme)) {
             throw ConfigurationException::invalidSource(
                 'Remote URL must include a valid scheme and host.'
@@ -132,7 +125,7 @@ class RemoteUrlAdapter extends StreamAdapter
 
         if (!empty($allowedSchemes) && !in_array($scheme, $allowedSchemes, true)) {
             throw ConfigurationException::invalidSource(
-                "Remote URL scheme '{$parsed['scheme']}' is not allowed."
+                "Remote URL scheme '$scheme' is not allowed."
             );
         }
 
@@ -150,20 +143,115 @@ class RemoteUrlAdapter extends StreamAdapter
                     'Remote URL host is not in the allowlist.'
                 );
             }
+            return [$uri, null];
         } else {
             // If no allowed hosts are specified, automatically prevent private IPs
-            $ip = gethostbyname($host);
-            $isPublic = filter_var(
-                $ip,
-                FILTER_VALIDATE_IP,
-                FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE
+            return $this->validateIpForHost($uri);
+        }
+    }
+
+    /**
+     * @param Uri $uri
+     * @return array{Uri, ?string} [resolved IP-based URI, extracted hostname]
+     * @throws ConfigurationException
+     */
+    private function validateIpForHost(Uri $uri): array
+    {
+        $host = $uri->getHost();
+
+        // dns_get_record() won't resolve hostnames from /etc/host.
+        // Block common ones manually so they don't hit the
+        if (in_array(strtolower($host), ['localhost', 'localhost.localdomain'], true)) {
+            throw ConfigurationException::invalidSource(
+                'Private IP ranges are not permitted for remote URLs.'
             );
-            if (!$isPublic) {
-                throw ConfigurationException::invalidSource(
-                    'Private IP ranges are not permitted for remote URLs.'
-                );
+        }
+
+        if (filter_var(trim($host, '[]'), FILTER_VALIDATE_IP) !== false) {
+            // URI host is already in IP format
+            $this->validateIp($host);
+            return [$uri, null];
+        }
+
+        // resolve and validate all possible DNS A and AAAA records to ensure none
+        // are private or reserved
+        $dns = dns_get_record($host, DNS_A | DNS_AAAA);
+        $ip = null;
+        foreach ($dns as $record) {
+            $type = $record['type'] ?? null;
+            if ($type === 'A' && isset($record['ip'])) {
+                $this->validateIp($record['ip']);
+                $ip ??= $record['ip'];
+                continue;
+            }
+            if ($type === 'AAAA' && isset($record['ipv6'])) {
+                $this->validateIp($record['ipv6']);
+                $ip ??= "[{$record['ip']}]";
             }
         }
+        if (!$ip) {
+            throw ConfigurationException::invalidSource('Failed to resolve DNS for remote URL.');
+        }
+
+        $port = $uri->getPort();
+        $scheme = $uri->getScheme();
+        // non-standard ports must be appended to the host header
+        if ($port
+            && !($scheme === 'https' && $port === 443)
+            && !($scheme === 'http' && $port === 80)
+        ) {
+            $host = "$host:$port";
+        }
+
+        $ipUri = $uri->withHost($ip)->withPort(null);
+
+        return [$ipUri, $host];
+    }
+
+    private function validateIp(string $ip): void
+    {
+        $isPublic = filter_var(
+            $ip,
+            FILTER_VALIDATE_IP,
+            FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE
+        );
+        if ($isPublic === false) {
+            throw ConfigurationException::invalidSource(
+                'Private IP ranges are not permitted for remote URLs.'
+            );
+        }
+    }
+
+    private function openRemoteStream(Uri $uri, ?string $host, array $options) {
+        $timeout = config('mediable.remote_url_timeout');
+        if ($timeout !== null) {
+            $options['http']['timeout'] = (float) $timeout;
+        }
+
+        if ($host) {
+            // connect to IP directly, with hostname in a header
+            $options['http']['header'] = "Host: $host\r\n";
+
+            // validate HTTPS against the hostname, not the raw IP
+            if ($uri->getScheme() === 'https'){
+                $options['ssl'] = [
+                    'peer_name' => $host,
+                    'SNI_enabled' => true,
+                    'verify_peer' => true,
+                    'verify_peer_name' => true,
+                ];
+            }
+        }
+        $context = stream_context_create($options);
+        $handle = Stream::tryFopen($uri->toString(), 'rb', false, $context);
+
+        if (!$handle) {
+            throw ConfigurationException::invalidSource(
+                "Failed to connect to URL: failed to connect to remote resource."
+            );
+        }
+
+        return $handle;
     }
 
     /**
