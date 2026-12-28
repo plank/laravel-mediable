@@ -3,7 +3,6 @@
 namespace Plank\Mediable;
 
 use Plank\Mediable\Enum\OnDuplicateBehaviour;
-use Plank\Mediable\FileSanitizers\SanitizerInterface;
 
 class MediaUploaderConfiguration
 {
@@ -31,7 +30,7 @@ class MediaUploaderConfiguration
     /**
      * File hashes to validate the uploaded file against.
      * The key is the hash algorithm (e.g. "md5", "sha256") and the value is the expected hash value.
-     * @var array<string, string>
+     * @var array<string, string|null>
      */
     public array $expectedHashes = [];
 
@@ -83,7 +82,8 @@ class MediaUploaderConfiguration
 
     /**
      * List of file sanitizer classes to apply to the uploaded file before saving.
-     * @var list<class-string<SanitizerInterface>>
+     * Each must implement SanitizerInterface, which is verified by the MediaUploader.
+     * @var list<string>
      */
     public array $fileSanitizers;
     public ?ImageManipulation $imageManipulation = null;

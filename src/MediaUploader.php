@@ -29,7 +29,7 @@ use Plank\Mediable\SourceAdapters\StreamAdapter;
  */
 class MediaUploader
 {
-    private FileSystemManager $filesystem;
+    private FilesystemManager $filesystem;
 
     private SourceAdapterFactory $factory;
 
@@ -47,7 +47,7 @@ class MediaUploader
      * @param MediaUploaderConfiguration $configuration
      */
     public function __construct(
-        FileSystemManager $filesystem,
+        FilesystemManager $filesystem,
         SourceAdapterFactory $factory,
         ImageManipulator $imageManipulator,
         MediaUploaderConfiguration $configuration
@@ -654,7 +654,7 @@ class MediaUploader
      */
     private function populateModel(Media $model): Media
     {
-        $model->size = $this->verifyFileSize($this->source->size() ?? 0);
+        $model->size = $this->verifyFileSize($this->source->size());
         $model->mime_type = $this->verifyMimeType($this->selectMimeType());
         $model->extension = $this->verifyExtension(
             $this->source->extension()
@@ -801,7 +801,7 @@ class MediaUploader
     public function verifyFile(): void
     {
         $this->verifySource();
-        $this->verifyFileSize($this->source->size() ?? 0);
+        $this->verifyFileSize($this->source->size());
         $mimeType = $this->verifyMimeType(
             $this->selectMimeType()
         );
@@ -1142,7 +1142,7 @@ class MediaUploader
             }
         }
         // Update the model's size in case the sanitizer modified the file contents
-        $model->size = $this->source->size() ?? $model->size;
+        $model->size = $this->source->size();
     }
 
     /**

@@ -220,26 +220,14 @@ class MediableServiceProvider extends ServiceProvider
             $imageManager = $app->get(ImageManager::class);
         } elseif (extension_loaded('imagick')) {
             // attempt to automatically configure for imagick
-            if (class_exists(\Intervention\Image\Drivers\Imagick\Driver::class)) {
-                // intervention/image >=3.0
-                $imageManager = new ImageManager(
-                    new \Intervention\Image\Drivers\Imagick\Driver()
-                );
-            } else {
-                // intervention/image <3.0
-                $imageManager = new ImageManager(['driver' => 'imagick']);
-            }
+            $imageManager = new ImageManager(
+                new \Intervention\Image\Drivers\Imagick\Driver()
+            );
         } elseif (extension_loaded('gd')) {
             // attempt to automatically configure for gd
-            if (class_exists(\Intervention\Image\Drivers\Gd\Driver::class)) {
-                // intervention/image >=3.0
-                $imageManager = new ImageManager(
-                    new \Intervention\Image\Drivers\Gd\Driver()
-                );
-            } else {
-                // intervention/image <3.0
-                $imageManager = new ImageManager(['driver' => 'gd']);
-            }
+            $imageManager = new ImageManager(
+                new \Intervention\Image\Drivers\Gd\Driver()
+            );
         }
 
         return $imageManager;

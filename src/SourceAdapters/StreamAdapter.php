@@ -19,8 +19,6 @@ class StreamAdapter implements SourceAdapterInterface
     private const TYPE_MEMORY = 'php';
     private const TYPE_DATA_URL = 'rfc2397';
     private const TYPE_HTTP = 'http';
-    private const TYPE_FILE = 'plainfile';
-    private const TYPE_FTP = 'ftp';
 
     protected StreamInterface $source;
 

@@ -752,21 +752,11 @@ class ImageManipulatorTest extends TestCase
 
     public function getManipulator(): ImageManipulator
     {
-        if (class_exists(GdDriver::class)) {
-            // Intervention Image >=3.0
-            return new ImageManipulator(
-                new ImageManager(new GdDriver()),
-                app(FilesystemManager::class),
-                app(ImageOptimizer::class)
-            );
-        } else {
-            // Intervention Image <3.0
-            return new ImageManipulator(
-                new ImageManager(['driver' => 'gd']),
-                app(FilesystemManager::class),
-                app(ImageOptimizer::class)
-            );
-        }
+        return new ImageManipulator(
+            new ImageManager(new GdDriver()),
+            app(FilesystemManager::class),
+            app(ImageOptimizer::class)
+        );
     }
 
     public function test_it_throws_if_no_intervention_image_define_variant(): void

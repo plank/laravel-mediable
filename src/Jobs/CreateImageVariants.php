@@ -21,7 +21,7 @@ class CreateImageVariants implements ShouldQueue
      */
     private array $variantNames;
     /**
-     * @var Collection<Media>
+     * @var Collection<array-key, Media>
      */
     private Collection $models;
 
@@ -32,7 +32,7 @@ class CreateImageVariants implements ShouldQueue
 
     /**
      * CreateImageVariants constructor.
-     * @param Media|Collection|Media[] $models
+     * @param Media|Collection<array-key, Media>|Media[] $models
      * @param string|string[] $variantNames
      * @throws ImageManipulationException
      */
@@ -69,7 +69,7 @@ class CreateImageVariants implements ShouldQueue
     }
 
     /**
-     * @return Collection|Media[]
+     * @return Collection<array-key, Media>
      */
     public function getModels(): Collection
     {
@@ -77,7 +77,7 @@ class CreateImageVariants implements ShouldQueue
     }
 
     /**
-     * @param Collection<Media> $models
+     * @param Collection<array-key, Media> $models
      * @param array $variantNames
      * @throws ImageManipulationException
      */
@@ -106,8 +106,8 @@ class CreateImageVariants implements ShouldQueue
     }
 
     /**
-     * @param Media|Collection|Media[] $models
-     * @return Collection
+     * @param Media|Collection<array-key, Media>|Media[] $models
+     * @return Collection<array-key, Media>
      */
     private function collect($models): Collection
     {

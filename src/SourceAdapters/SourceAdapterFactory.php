@@ -14,13 +14,13 @@ class SourceAdapterFactory
 {
     /**
      * Map of which adapters to use for a given source class.
-     * @var class-string<SourceAdapterInterface>[]
+     * @var array<class-string, class-string<SourceAdapterInterface>>
      */
     private array $classAdapters = [];
 
     /**
      * Map of which adapters to use for a given string pattern.
-     * @var class-string<SourceAdapterInterface>[]
+     * @var array<string, class-string<SourceAdapterInterface>>
      */
     private array $patternAdapters = [];
 
@@ -53,8 +53,8 @@ class SourceAdapterFactory
 
     /**
      * Specify the FQCN of a SourceAdapter class to use when the source inherits from a given class.
-     * @param class-string<SourceAdapterInterface> $adapterClass
-     * @param string $sourceClass
+     * @param string $adapterClass must implement SourceAdapterInterface
+     * @param class-string $sourceClass
      * @return void
      *
      * @throws ConfigurationException
@@ -67,7 +67,7 @@ class SourceAdapterFactory
 
     /**
      * Specify the FQCN of a SourceAdapter class to use when the source is a string matching the given pattern.
-     * @param class-string<SourceAdapterInterface> $adapterClass
+     * @param string $adapterClass must implement SourceAdapterInterface
      * @param string $sourcePattern
      * @return void
      *
@@ -114,7 +114,8 @@ class SourceAdapterFactory
 
     /**
      * Verify that the provided class implements the SourceAdapter interface.
-     * @param  class-string<SourceAdapterInterface> $class
+     * @param  string $class
+     * @phpstan-assert class-string<SourceAdapterInterface> $class
      * @throws ConfigurationException If class is not valid
      * @return void
      */

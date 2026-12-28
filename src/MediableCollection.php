@@ -13,8 +13,8 @@ use Illuminate\Database\Eloquent\Relations\MorphToMany;
  * Collection of Mediable Models.
  *
  * @template TKey of array-key
- * @template TMedia of Model|MediableInterface
- * @extends Collection<TKey, TMedia>
+ * @template TModel of Model&MediableInterface
+ * @extends Collection<TKey, TModel>
  */
 class MediableCollection extends Collection
 {
@@ -45,6 +45,18 @@ class MediableCollection extends Collection
             }
         }
 
+        return $this->load(['media' => $this->newTaggedMediaConstraint($tags, $matchAll, $withVariants)]);
+    }
+
+    /**
+     * Generate a constraint for eager loading only the media assigned to the provided tags.
+     * @param string[] $tags
+     * @param bool $matchAll If true, only load media attached to all tags simultaneously
+     * @param bool $withVariants If true, also load the variants and/or originalMedia relation of each Media
+     * @return Closure
+     */
+    private function newTaggedMediaConstraint(array $tags, bool $matchAll, bool $withVariants): Closure
+    {
         if ($matchAll) {
             $closure = function (MorphToMany $q) use ($tags, $withVariants) {
                 if (method_exists($this, 'addMatchAllToEagerLoadQuery')) {
@@ -55,23 +67,17 @@ class MediableCollection extends Collection
                     $q->with(['originalMedia.variants', 'variants']);
                 }
             };
-            $closure = Closure::bind($closure, $this->first(), $this->first());
 
-            return $this->load(['media' => $closure]);
+            return Closure::bind($closure, $this->first(), $this->first());
         }
 
+        return function (MorphToMany $q) use ($tags, $withVariants) {
+            $q->wherePivotIn('tag', $tags);
 
-        return $this->load(
-            [
-                'media' => function (MorphToMany $q) use ($tags, $withVariants) {
-                    $q->wherePivotIn('tag', $tags);
-
-                    if ($withVariants) {
-                        $q->with(['originalMedia.variants', 'variants']);
-                    }
-                }
-            ]
-        );
+            if ($withVariants) {
+                $q->with(['originalMedia.variants', 'variants']);
+            }
+        };
     }
 
     /**

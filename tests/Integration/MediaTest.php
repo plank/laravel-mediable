@@ -687,7 +687,7 @@ class MediaTest extends TestCase
 
         $this->assertEquals(
             [$media2->getKey(), $media3->getKey()],
-            Media::whereIsVariant()->orderBy('id')->get()->modelKeys()
+            Media::whereIsVariant()->oldest('id')->get()->modelKeys()
         );
 
         $this->assertEquals(

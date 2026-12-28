@@ -108,7 +108,7 @@ class RemoteUrlAdapter extends StreamAdapter
     }
 
     /**
-     * @param string $url
+     * @param Uri $uri
      * @return array{Uri, ?string} [resolved URI, extracted hostname]
      * @throws ConfigurationException
      */
@@ -222,6 +222,10 @@ class RemoteUrlAdapter extends StreamAdapter
         }
     }
 
+    /**
+     * @return resource
+     * @throws \RuntimeException if the connection cannot be opened
+     */
     private function openRemoteStream(Uri $uri, ?string $host, array $options)
     {
         $timeout = config('mediable.remote_url_timeout');
@@ -244,15 +248,8 @@ class RemoteUrlAdapter extends StreamAdapter
             }
         }
         $context = stream_context_create($options);
-        $handle = Stream::tryFopen($uri->toString(), 'rb', false, $context);
 
-        if (!$handle) {
-            throw ConfigurationException::invalidSource(
-                "Failed to connect to URL: failed to connect to remote resource."
-            );
-        }
-
-        return $handle;
+        return Stream::tryFopen($uri->toString(), 'rb', false, $context);
     }
 
     /**
