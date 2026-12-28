@@ -31,12 +31,12 @@ Alternatively, you can add the necessary bindings to the service container manua
         public function register()
         {
             // if using GD
-            $app->bind(Intervention\Image\Interfaces\DriverInterface::class,
+            $this->app->bind(\Intervention\Image\Interfaces\DriverInterface::class,
                 \Intervention\Image\Drivers\Gd\Driver::class
             );
 
             // if using Imagick
-            $app->bind(Intervention\Image\Interfaces\DriverInterface::class,
+            $this->app->bind(\Intervention\Image\Interfaces\DriverInterface::class,
                 \Intervention\Image\Drivers\Imagick\Driver::class
             );
         }
