@@ -210,14 +210,11 @@ class MediableServiceProvider extends ServiceProvider
     private function getInterventionImageManagerConfiguration(Container $app): ?ImageManager
     {
         $imageManager = null;
-        if ($app->has(ImageManager::class)
-            || (
-                class_exists(DriverInterface::class) // intervention >= 3.0
-                && $app->has(DriverInterface::class)
-            )
-        ) {
+        if ($app->has(ImageManager::class)) {
             // use whatever the user has bound to the container if available
             $imageManager = $app->get(ImageManager::class);
+        } elseif ($app->has(DriverInterface::class)) {
+            $imageManager = new ImageManager($app->get(DriverInterface::class));
         } elseif (extension_loaded('imagick')) {
             // attempt to automatically configure for imagick
             if (class_exists(\Intervention\Image\Drivers\Imagick\Driver::class)) {

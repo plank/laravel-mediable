@@ -26,7 +26,7 @@ class SvgSanitizer implements SanitizerInterface
         if ($result === false) {
             $issues = $enshrined->getXmlIssues();
             throw MediaUploadException::failedToSanitize(
-                "failed to parse SVG: " . $issues[0]['message'] ?? 'unknown error'
+                "failed to parse SVG: " . ($issues[0]['message'] ?? 'unknown error')
             );
         }
         if ($result == $contents) {

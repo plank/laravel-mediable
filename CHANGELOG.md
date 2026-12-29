@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+* Fixed remote URLs not working with IPv6. Private IPv6 addresses are still blocked.
+* Fixed remote URLs losing their port.
+* Fixed the `DriverInterface` binding from the docs being ignored.
+* Fixed the "unknown error" message for broken SVG files.
+
 ## 7.2.2
 
 * If `mediable.allowed_remote_hosts` is not specified, all DNS `A` and `AAAA` records for the provided hostname will be retrieved and validated for private or restricted IP ranges. If any do not pass the validation, the file will not be retrieved. If successful, the connection will be resolved against the first retrieved IP explicitly, rather than resolving the DNS again.

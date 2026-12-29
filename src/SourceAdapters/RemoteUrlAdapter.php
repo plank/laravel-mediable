@@ -167,15 +167,16 @@ class RemoteUrlAdapter extends StreamAdapter
             );
         }
 
-        if (filter_var(trim($host, '[]'), FILTER_VALIDATE_IP) !== false) {
+        $literalIp = trim($host, '[]');
+        if (filter_var($literalIp, FILTER_VALIDATE_IP) !== false) {
             // URI host is already in IP format
-            $this->validateIp($host);
+            $this->validateIp($literalIp);
             return [$uri, null];
         }
 
         // resolve and validate all possible DNS A and AAAA records to ensure none
         // are private or reserved
-        $dns = dns_get_record($host, DNS_A | DNS_AAAA);
+        $dns = $this->resolveDnsRecords($host);
         $ip = null;
         foreach ($dns as $record) {
             $type = $record['type'] ?? null;
@@ -186,36 +187,57 @@ class RemoteUrlAdapter extends StreamAdapter
             }
             if ($type === 'AAAA' && isset($record['ipv6'])) {
                 $this->validateIp($record['ipv6']);
-                $ip ??= "[{$record['ip']}]";
+                $ip ??= "[{$record['ipv6']}]";
             }
         }
         if (!$ip) {
             throw ConfigurationException::invalidSource('Failed to resolve DNS for remote URL.');
         }
 
-        $port = $uri->getPort();
-        $scheme = $uri->getScheme();
-        // non-standard ports must be appended to the host header
-        if ($port
-            && !($scheme === 'https' && $port === 443)
-            && !($scheme === 'http' && $port === 80)
-        ) {
-            $host = "$host:$port";
+        return [$uri->withHost($ip), $host];
+    }
+
+    /**
+     * Get the DNS A and AAAA records of a host.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    protected function resolveDnsRecords(string $host): array
+    {
+        return dns_get_record($host, DNS_A | DNS_AAAA) ?: [];
+    }
+
+    private function isPublicIp(string $ip): bool
+    {
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false) {
+            return filter_var(
+                $ip,
+                FILTER_VALIDATE_IP,
+                FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE
+            ) !== false;
         }
 
-        $ipUri = $uri->withHost($ip)->withPort(null);
+        $bytes = inet_pton($ip);
 
-        return [$ipUri, $host];
+        // NAT64, the last 4 bytes are an IPv4 address
+        if (str_starts_with($bytes, "\x00\x64\xff\x9b" . str_repeat("\0", 8))) {
+            return $this->isPublicIp(inet_ntop(substr($bytes, 12)));
+        }
+
+        // PHP doesn't block these: ff00::/8, fec0::/10 and 64:ff9b:1::/48
+        if ($bytes[0] === "\xff"
+            || ($bytes[0] === "\xfe" && ord($bytes[1]) >= 0xc0)
+            || str_starts_with($bytes, "\x00\x64\xff\x9b\x00\x01")
+        ) {
+            return false;
+        }
+
+        return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_GLOBAL_RANGE) !== false;
     }
 
     private function validateIp(string $ip): void
     {
-        $isPublic = filter_var(
-            $ip,
-            FILTER_VALIDATE_IP,
-            FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE
-        );
-        if ($isPublic === false) {
+        if (!$this->isPublicIp($ip)) {
             throw ConfigurationException::invalidSource(
                 'Private IP ranges are not permitted for remote URLs.'
             );
@@ -231,10 +253,17 @@ class RemoteUrlAdapter extends StreamAdapter
 
         if ($host) {
             // connect to IP directly, with hostname in a header
-            $options['http']['header'] = "Host: $host\r\n";
+            $port = $uri->getPort();
+            $scheme = $uri->getScheme();
+            // non-standard ports must be appended to the host header
+            $isDefaultPort = !$port
+                || ($scheme === 'https' && $port === 443)
+                || ($scheme === 'http' && $port === 80);
+            $hostHeader = $isDefaultPort ? $host : "$host:$port";
+            $options['http']['header'] = "Host: $hostHeader\r\n";
 
             // validate HTTPS against the hostname, not the raw IP
-            if ($uri->getScheme() === 'https') {
+            if ($scheme === 'https') {
                 $options['ssl'] = [
                     'peer_name' => $host,
                     'SNI_enabled' => true,
