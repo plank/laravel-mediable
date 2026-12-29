@@ -4,16 +4,17 @@ namespace Plank\Mediable;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 
 /**
- * @property Collection<Media> $media
- * @method static Builder withMedia($tags = [], bool $matchAll = false, bool $withVariants = false)
- * @method static Builder withMediaAndVariants($tags = [], bool $matchAll = false)
- * @method static Builder withMediaMatchAll($tags = [], bool $withVariants = false)
- * @method static Builder withMediaAndVariantsMatchAll($tags = [])
- * @method static Builder whereHasMedia($tags = [], bool $matchAll = false)
- * @method static Builder whereHasMediaMatchAll($tags)
+ * @property Collection<array-key, Media> $media
+ * @method static Builder<static&Model> withMedia($tags = [], bool $matchAll = false, bool $withVariants = false)
+ * @method static Builder<static&Model> withMediaAndVariants($tags = [], bool $matchAll = false)
+ * @method static Builder<static&Model> withMediaMatchAll($tags = [], bool $withVariants = false)
+ * @method static Builder<static&Model> withMediaAndVariantsMatchAll($tags = [])
+ * @method static Builder<static&Model> whereHasMedia($tags = [], bool $matchAll = false)
+ * @method static Builder<static&Model> whereHasMediaMatchAll($tags)
  */
 interface MediableInterface
 {
@@ -137,10 +138,14 @@ interface MediableInterface
     /**
      * @param string|string[] $tags
      * @param bool $matchAll
-     * @return Collection
+     * @return Collection<array-key, Media>
      */
     public function getMedia($tags, bool $matchAll = false): Collection;
 
+    /**
+     * @param string[] $tags
+     * @return Collection<array-key, Media>
+     */
     public function getMediaMatchAll(array $tags): Collection;
 
     /**
@@ -157,6 +162,9 @@ interface MediableInterface
      */
     public function lastMedia($tags, bool $matchAll = false): ?Media;
 
+    /**
+     * @return Collection a collection of Media collections, keyed by tag name
+     */
     public function getAllMediaByTag(): Collection;
 
     public function getTagsForMedia(Media $media): array;
@@ -168,8 +176,8 @@ interface MediableInterface
     public function load($relations);
 
     /**
-     * @param array $models
-     * @return MediableCollection
+     * @param array<array-key, static&Model> $models
+     * @return MediableCollection<array-key, static&Model>
      */
     public function newCollection(array $models = []);
 }

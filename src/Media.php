@@ -38,16 +38,16 @@ use Psr\Http\Message\StreamInterface;
  * @property string $alt
  * @property Carbon $created_at
  * @property Carbon $updated_at
- * @property Pivot $pivot
- * @property Collection|Media[] $variants
- * @property Media $originalMedia
- * @method static Builder inDirectory(string $disk, string $directory, bool $recursive = false)
- * @method static Builder inOrUnderDirectory(string $disk, string $directory)
- * @method static Builder whereBasename(string $basename)
- * @method static Builder forPathOnDisk(string $disk, string $path)
- * @method static Builder unordered()
- * @method static Builder whereIsOriginal()
- * @method static Builder whereIsVariant(?string $variant_name = null)
+ * @property Pivot&object{tag: string, order: int} $pivot
+ * @property Collection<array-key, Media> $variants
+ * @property Media|null $originalMedia
+ * @method static Builder<static> inDirectory(string $disk, string $directory, bool $recursive = false)
+ * @method static Builder<static> inOrUnderDirectory(string $disk, string $directory)
+ * @method static Builder<static> whereBasename(string $basename)
+ * @method static Builder<static> forPathOnDisk(string $disk, string $path)
+ * @method static Builder<static> unordered()
+ * @method static Builder<static> whereIsOriginal()
+ * @method static Builder<static> whereIsVariant(?string $variant_name = null)
  */
 class Media extends Model
 {
@@ -144,7 +144,7 @@ class Media extends Model
 
     /**
      * Retrieve all other variants and originals of the media
-     * @return Collection|Media[]
+     * @return Collection<array-key, Media>
      */
     public function getAllVariants(): Collection
     {
@@ -161,6 +161,10 @@ class Media extends Model
         return $collection;
     }
 
+    /**
+     * Retrieve all variants and originals of the media, including itself
+     * @return Collection<array-key, Media>
+     */
     public function getAllVariantsAndSelf(): Collection
     {
         if ($this->isOriginal()) {
@@ -257,7 +261,7 @@ class Media extends Model
      */
     public function scopeInOrUnderDirectory(Builder $q, string $disk, string $directory): void
     {
-        $q->inDirectory($disk, $directory, true);
+        $q->scopes(['inDirectory' => [$disk, $directory, true]]);
     }
 
     /**

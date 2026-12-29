@@ -2,8 +2,8 @@
 
 namespace Plank\Mediable\Tests\Integration\Commands;
 
-use Illuminate\Contracts\Console\Kernel as Artisan;
 use Illuminate\Filesystem\FilesystemManager;
+use Illuminate\Foundation\Console\Kernel;
 use Plank\Mediable\Commands\ImportMediaCommand;
 use Plank\Mediable\Media;
 use Plank\Mediable\Tests\TestCase;
@@ -141,8 +141,8 @@ class ImportMediaCommandTest extends TestCase
         );
     }
 
-    protected function getArtisan(): Artisan
+    protected function getArtisan(): Kernel
     {
-        return app(Artisan::class);
+        return app(Kernel::class);
     }
 }

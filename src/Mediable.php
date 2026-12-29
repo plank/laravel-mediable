@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Plank\Mediable;
 
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
@@ -15,14 +16,14 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
  * Provides functionality for attaching media to an eloquent model.
  * Whether the model should automatically reload its media relationship after modification.
  *
- * @property MediableCollection $media
+ * @property Collection<array-key, Media> $media
  * @property Pivot $pivot
- * @method static Builder withMedia($tags = [], bool $matchAll = false, bool $withVariants = false)
- * @method static Builder withMediaAndVariants($tags = [], bool $matchAll = false)
- * @method static Builder withMediaMatchAll($tags = [], bool $withVariants = false)
- * @method static Builder withMediaAndVariantsMatchAll($tags = [])
- * @method static Builder whereHasMedia($tags = [], bool $matchAll = false)
- * @method static Builder whereHasMediaMatchAll($tags)
+ * @method static Builder<static> withMedia($tags = [], bool $matchAll = false, bool $withVariants = false)
+ * @method static Builder<static> withMediaAndVariants($tags = [], bool $matchAll = false)
+ * @method static Builder<static> withMediaMatchAll($tags = [], bool $withVariants = false)
+ * @method static Builder<static> withMediaAndVariantsMatchAll($tags = [])
+ * @method static Builder<static> whereHasMedia($tags = [], bool $matchAll = false)
+ * @method static Builder<static> whereHasMediaMatchAll($tags)
  *
  */
 trait Mediable
@@ -51,7 +52,7 @@ trait Mediable
      */
     public function media(): MorphToMany
     {
-        return $this
+        $relation = $this
             ->morphToMany(
                 config('mediable.model'),
                 'mediable',
@@ -59,8 +60,10 @@ trait Mediable
                 'mediable_id',
                 config('mediable.mediables_table_related_key', 'media_id')
             )
-            ->withPivot('tag', 'order')
-            ->orderBy('order');
+            ->withPivot('tag', 'order');
+        $relation->orderBy('order');
+
+        return $relation;
     }
 
     /**
@@ -135,31 +138,29 @@ trait Mediable
             return;
         }
 
-        if ($matchAll) {
-            $q->with(
-                [
-                    'media' => function (MorphToMany $q) use ($tags, $withVariants) {
-                        $this->addMatchAllToEagerLoadQuery($q, $tags);
-                        if ($withVariants) {
-                            $q->with(['variants', 'originalMedia.variants']);
-                        }
-                    }
-                ]
-            );
-            return;
-        }
+        $q->with(['media' => $this->newTaggedMediaConstraint($tags, $matchAll, $withVariants)]);
+    }
 
-        $q->with(
-            [
-                'media' => function (MorphToMany $q) use ($tags, $withVariants) {
-                    $q->wherePivotIn('tag', $tags);
+    /**
+     * Generate a constraint for eager loading only the media assigned to the provided tags.
+     * @param  string[] $tags
+     * @param  bool $matchAll Only load media matching all provided tags
+     * @param  bool $withVariants If true, also load the variants and/or originalMedia relation of each Media
+     * @return Closure
+     */
+    private function newTaggedMediaConstraint(array $tags, bool $matchAll, bool $withVariants): Closure
+    {
+        return function (MorphToMany $q) use ($tags, $matchAll, $withVariants) {
+            if ($matchAll) {
+                $this->addMatchAllToEagerLoadQuery($q, $tags);
+            } else {
+                $q->wherePivotIn('tag', $tags);
+            }
 
-                    if ($withVariants) {
-                        $q->with(['variants', 'originalMedia.variants']);
-                    }
-                }
-            ]
-        );
+            if ($withVariants) {
+                $q->with(['variants', 'originalMedia.variants']);
+            }
+        };
     }
 
     /**
@@ -372,7 +373,7 @@ trait Mediable
      * @param  bool $matchAll
      * If false, will return media attached to any of the provided tags
      * If true, will return media attached to all of the provided tags simultaneously
-     * @return Collection|Media[]
+     * @return Collection<array-key, Media>
      */
     public function getMedia($tags, bool $matchAll = false): Collection
     {
@@ -394,7 +395,7 @@ trait Mediable
     /**
      * Retrieve media attached to multiple tags simultaneously.
      * @param string[] $tags
-     * @return Collection|Media[]
+     * @return Collection<array-key, Media>
      */
     public function getMediaMatchAll(array $tags): Collection
     {
@@ -441,7 +442,7 @@ trait Mediable
 
     /**
      * Retrieve all media grouped by tag name.
-     * @return Collection|Media[]
+     * @return Collection a collection of Media collections, keyed by tag name
      */
     public function getAllMediaByTag(): Collection
     {
@@ -639,7 +640,8 @@ trait Mediable
 
     /**
      * {@inheritdoc}
-     * @return MediableCollection
+     * @param array<array-key, static> $models
+     * @return MediableCollection<array-key, static>
      */
     public function newCollection(array $models = [])
     {

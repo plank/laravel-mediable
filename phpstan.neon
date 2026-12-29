@@ -1,8 +1,32 @@
 parameters:
-	level: 1
+	level: 5
 	paths:
 		- src
 		- tests
 	excludePaths:
 	    analyse:
 	        - vendor
+	ignoreErrors:
+		# we support intervention/image 3 and 4, but only one of them is installed
+		-
+			message: '#^(Call to|Access to|Match arm).*Intervention\\Image\\#'
+			path: src/ImageManipulator.php
+			reportUnmatched: false
+
+		# this property is optional, but all of our test models have it
+		-
+			message: "#property_exists\\(\\) with .+ and 'rehydrates_media'#"
+			identifier: function.alreadyNarrowedType
+			path: src/Mediable.php
+
+		# TODO: class_exists() doesn't work for interfaces
+		-
+			message: '#class_exists\(\) with .+DriverInterface#'
+			identifier: function.impossibleType
+			path: src/MediableServiceProvider.php
+			reportUnmatched: false
+		# TODO: needs brackets around the ??
+		-
+			identifier: nullCoalesce.expr
+			path: src/FileSanitizers/SvgSanitizer.php
+			reportUnmatched: false

@@ -7,6 +7,7 @@ use Aws\S3\S3Client;
 use Aws\S3\S3ClientInterface;
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Filesystem\Cloud;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Filesystem\FilesystemManager;
 use Illuminate\Support\Arr;
 use Plank\Mediable\Helpers\File;
@@ -46,6 +47,7 @@ class S3UrlGenerator extends BaseUrlGenerator implements TemporaryUrlGeneratorIn
 
     public function getTemporaryUrl(\DateTimeInterface $expiry): string
     {
+        /** @var FilesystemAdapter $filesystem */
         $filesystem = $this->filesystem->disk($this->media->disk);
         return $filesystem->temporaryUrl($this->media->getDiskPath(), $expiry);
     }
